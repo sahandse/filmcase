@@ -1,0 +1,63 @@
+name: Web and admin checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, pdo_mysql, curl
+          coverage: none
+      - name: Validate PHP source
+        run: find app bin public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Test catalog and IMDb import contracts
+        run: php tests/run.php
+      - name: Test web/admin HTTP integration
+        run: python3 tests/http_integration.py
+      - name: Check frontend JavaScript
+        run: node --check public/assets/app.js
+      - name: Build cPanel package
+        if: matrix.php == '8.4'
+        run: python3 bin/package.py
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.4'
+        with:
+          name: Filmcase-cPanel
+          path: dist/Filmcase-cPanel.zip
+  mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: filmcase_test
+          MYSQL_ROOT_PASSWORD: ephemeral-test-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pephemeral-test-only"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql
+          coverage: none
+      - name: Verify cPanel MySQL schema and catalog
+        env:
+          FILMCASE_TEST_MYSQL_DSN: mysql:host=127.0.0.1;port=3306;dbname=filmcase_test;charset=utf8mb4
+          FILMCASE_TEST_MYSQL_USER: root
+          FILMCASE_TEST_MYSQL_PASSWORD: ephemeral-test-only
+        run: php tests/mysql.php

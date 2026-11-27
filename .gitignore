@@ -1,0 +1,13 @@
+/config.local.php
+/storage/*
+!/storage/.gitkeep
+/clients/flutter/.dart_tool/
+/clients/flutter/build/
+/clients/flutter/android/
+/clients/flutter/windows/
+/clients/flutter/web/
+/clients/flutter/pubspec.lock
+*.zip
+
+__pycache__/
+/dist/
