@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use Filmcase\{Database,Http,Catalog,Upera,Omdb,Importer};
+use Filmcase\{Database,Http,Catalog,Upera,Omdb,Importer,Browse};
 use function Filmcase\{config,json,decode};
 require __DIR__.'/_bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -30,16 +30,29 @@ try {
         session_regenerate_id(true);$_SESSION['admin']=$admin['id'];$_SESSION['csrf']=bin2hex(random_bytes(32));reply(['admin'=>true,'csrf'=>$_SESSION['csrf']]);
     }
     if($route==='logout'&&$method==='POST'){$_SESSION=[];session_regenerate_id(true);reply(['ok'=>true]);}
-    if($route==='catalog'&&$method==='GET')reply($catalog->list((string)($_GET['kind']??''),(string)($_GET['q']??''),max(1,min(10000,(int)($_GET['page']??1)))));
+    if($route==='catalog'&&$method==='GET')reply($catalog->list((string)($_GET['kind']??''),(string)($_GET['q']??''),max(1,min(10000,(int)($_GET['page']??1))),false,$_GET));
+    if($route==='facets'&&$method==='GET')reply((new Browse($catalog))->facets());
+    if($route==='home'&&$method==='GET')reply(['latest'=>$catalog->list('', '',1,false,['limit'=>12])['items'],'movies'=>$catalog->list('movie','',1,false,['limit'=>12])['items'],'series'=>$catalog->list('series','',1,false,['limit'=>12])['items'],'dubbed'=>$catalog->list('','',1,false,['language'=>'dubbed','sort'=>'updated','limit'=>12])['items'],'episodes'=>$catalog->list('episode','',1,false,['sort'=>'updated','limit'=>12])['items']]);
     if($route==='title'&&$method==='GET')reply($catalog->detail((int)($_GET['id']??0)));
     if(str_starts_with($route,'admin/')){
         if(empty($_SESSION['admin']))reply(['error'=>'ابتدا وارد پنل شوید.'],401);
-        if($route==='admin/catalog'&&$method==='GET')reply($catalog->list((string)($_GET['kind']??''),(string)($_GET['q']??''),max(1,min(10000,(int)($_GET['page']??1))),true));
+        if($route==='admin/catalog'&&$method==='GET')reply($catalog->list((string)($_GET['kind']??''),(string)($_GET['q']??''),max(1,min(10000,(int)($_GET['page']??1))),true,$_GET));
         if($route==='admin/import-plan'&&$method==='GET')reply($importer->importPlan((int)($_GET['id']??0)));
+        if($route==='admin/preview'&&$method==='GET')reply($catalog->detail((int)($_GET['id']??0),true));
         if($route==='admin/title'&&$method==='GET')reply($catalog->detail((int)($_GET['id']??0),true));
-        if($route==='admin/status'&&$method==='GET')reply(['titles'=>(int)$db->run('SELECT COUNT(*) FROM titles')->fetchColumn(),'media'=>(int)$db->run('SELECT COUNT(*) FROM media')->fetchColumn(),'runs'=>$db->run('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 20')->fetchAll(),'configured'=>['omdb'=>!!$db->setting('omdb_key',config()['omdb_key']),'upera_ref'=>!!$db->setting('upera_ref',config()['upera_ref']),'upera_token'=>!!$db->setting('upera_token',config()['upera_token'])],'blocked_owners'=>$db->setting('blocked_owners',config()['blocked_owners'])]);
+        if($route==='admin/logs'&&$method==='GET'){
+            $status=(string)($_GET['status']??'');if($status!==''&&!in_array($status,['success','error','running'],true))throw new InvalidArgumentException('وضعیت گزارش معتبر نیست.');
+            $params=$status!==''?[$status]:[];$where=$status!==''?' WHERE status=?':'';$page=max(1,min(10000,(int)($_GET['page']??1)));
+            $total=(int)$db->run('SELECT COUNT(*) FROM sync_runs'.$where,$params)->fetchColumn();
+            reply(['items'=>$db->run('SELECT * FROM sync_runs'.$where.' ORDER BY id DESC LIMIT 20 OFFSET '.(($page-1)*20),$params)->fetchAll(),'total'=>$total,'page'=>$page,'last_page'=>max(1,(int)ceil($total/20))]);
+        }
+        if($route==='admin/status'&&$method==='GET')reply(['titles'=>(int)$db->run('SELECT COUNT(*) FROM titles')->fetchColumn(),'media'=>(int)$db->run('SELECT COUNT(*) FROM media')->fetchColumn(),'metrics'=>(new Browse($catalog))->dashboard(),'runs'=>$db->run('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 20')->fetchAll(),'configured'=>['omdb'=>!!$db->setting('omdb_key',config()['omdb_key']),'upera_ref'=>!!$db->setting('upera_ref',config()['upera_ref']),'upera_token'=>!!$db->setting('upera_token',config()['upera_token'])],'blocked_owners'=>$db->setting('blocked_owners',config()['blocked_owners'])]);
         if($method!=='POST')reply(['error'=>'مسیر پیدا نشد.'],404);
         switch($route){
+            case 'admin/bulk-publish':
+                $ids=$body['ids']??[];if(!is_array($ids)||!$ids||count($ids)>48)throw new InvalidArgumentException('یک تا ۴۸ عنوان انتخاب کنید.');
+                $ids=array_values(array_unique(array_map('intval',$ids)));foreach($ids as$id)$catalog->getRow($id);
+                $db->run('UPDATE titles SET published=? WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')',[!empty($body['published'])?1:0,...$ids]);reply(['updated'=>count($ids)]);
             case 'admin/resolve-imdb':reply($importer->resolveImdb((string)($body['imdb_id']??'')));
             case 'admin/discover-imdb':reply($importer->discoverImdb((int)($body['id']??0),(int)($body['traffic']??1)));
             case 'admin/settings':

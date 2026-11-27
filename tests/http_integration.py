@@ -46,6 +46,7 @@ $c=new Filmcase\\Catalog($db);$c->upsert(['id'=>'http-unit-only','name'=>'HTTP u
         else: raise RuntimeError('PHP did not start')
         assert status == 200 and not session['admin']
         assert call('admin/status')[0] == 401
+        assert call('admin/preview&id=1')[0] == 401
         assert call('admin/publish', {'id': 1, 'published': False})[0] == 403
         assert call('login', {'email': 'admin@example.test', 'password': 'wrong'}, session['csrf'])[0] == 401
         status, auth = call('login', {'email': 'admin@example.test', 'password': password}, session['csrf'])
@@ -59,6 +60,18 @@ $c=new Filmcase\\Catalog($db);$c->upsert(['id'=>'http-unit-only','name'=>'HTTP u
         assert len(call('title&id=1')[1]['groups']['subtitled']) == 1
         call('admin/media', {'title_id': 1, 'code': '3087506-0-720', 'access_mode': 'paid', 'purchase_url': 'https://example.test/buy', 'stream_url': 'https://example.test/secret.mp4'}, csrf)
         assert call('title&id=1')[1]['groups']['dubbed'][0]['stream_url'] is None
+        assert call('home')[1]['latest'][0]['id'] == 1
+        assert call('catalog&language=subtitled')[1]['total'] == 1
+        assert call('admin/status')[1]['metrics']['published'] == 1
+        assert call('admin/bulk-publish', {'ids': [1], 'published': False})[0] == 403
+        assert call('admin/bulk-publish', {'ids': [], 'published': False}, csrf)[0] == 422
+        assert call('admin/bulk-publish', {'ids': [1], 'published': False}, csrf)[1]['updated'] == 1
+        assert call('admin/preview&id=1')[0] == 200
+        assert call('admin/catalog&status=draft')[1]['total'] == 1
+        assert call('admin/status')[1]['metrics']['draft'] == 1
+        assert call('home')[1]['latest'] == []
+        assert call('admin/logs&status=invalid')[0] == 422
+        assert call('admin/logs&status=error')[0] == 200
         call('admin/publish', {'id': 1, 'published': False}, csrf)
         assert call('title&id=1')[0] == 404
         assert call('catalog')[1]['total'] == 0

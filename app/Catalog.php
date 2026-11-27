@@ -113,18 +113,12 @@ final class Catalog {
         if ($old) { $this->db->run('UPDATE media SET title_id=?,source_id=?,fingerprint=?,language=?,quality=?,stream_url=?,download_url=?,purchase_url=?,access_mode=?,size_label=?,updated_at=? WHERE id=?',[...$v,$old['id']]); return (int)$old['id']; }
         $this->db->run('INSERT INTO media(title_id,source_id,fingerprint,language,quality,stream_url,download_url,purchase_url,access_mode,size_label,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',$v); return (int)$this->db->pdo->lastInsertId();
     }
-    public function list(string $kind='',string $q='',int $page=1,bool $admin=false): array {
-        $page=max(1,$page); $params=[]; $where=$admin?'1=1':'published=1';
-        if ($kind!=='') { if (!in_array($kind,['movie','series','episode'],true)) throw new \InvalidArgumentException('نوع محتوا معتبر نیست.'); $where.=' AND kind=?';$params[]=$kind; }
-        elseif (!$admin) $where.=" AND kind IN ('movie','series')";
-        if ($q!=='') { $where.=' AND (title LIKE ? OR title_fa LIKE ?)'; $params[]='%'.substr($q,0,150).'%'; $params[]='%'.substr($q,0,150).'%'; }
-        $total=(int)$this->db->run('SELECT COUNT(*) FROM titles WHERE '.$where,$params)->fetchColumn();
-        $rows=$this->db->run('SELECT * FROM titles WHERE '.$where.' ORDER BY id DESC LIMIT 24 OFFSET '.(($page-1)*24),$params)->fetchAll();
-        return ['items'=>array_map(fn($r)=>$this->present($r),$rows),'page'=>$page,'last_page'=>max(1,(int)ceil($total/24)),'total'=>$total];
+    public function list(string $kind='',string $q='',int $page=1,bool $admin=false,array $options=[]): array {
+        return (new Browse($this))->listing($kind,$q,$page,$admin,$options);
     }
     public function present(array $row): array {
         $p=decode($row['payload']);$u=$p['upera']??[];$o=$p['omdb']['fields']??[];
-        $out=['id'=>(int)$row['id'],'kind'=>$row['kind'],'imdb_id'=>$row['imdb_id'],'title'=>$row['title'],'title_fa'=>$row['title_fa'],'year'=>$row['year'],'published'=>(bool)$row['published'],'season'=>$row['season_no'],'episode'=>$row['episode_no'],'poster'=>$p['poster']??$o['Poster']??null,'backdrop'=>$p['backdrop']??null,'plot_fa'=>$u['overview_fa']??null,'plot'=>$o['Plot']??$u['overview']??null,'genre'=>$o['Genre']??$u['genre']??null,'rating'=>$o['imdbRating']??$u['rate']??null,'runtime'=>$o['Runtime']??$u['runtime']??null,'rated'=>$o['Rated']??$u['age']??null,'omdb'=>$o];
+        $out=['id'=>(int)$row['id'],'kind'=>$row['kind'],'imdb_id'=>$row['imdb_id'],'title'=>$row['title'],'title_fa'=>$row['title_fa'],'year'=>$row['year'],'published'=>(bool)$row['published'],'season'=>$row['season_no'],'episode'=>$row['episode_no'],'poster'=>$p['poster']??$o['Poster']??null,'backdrop'=>$p['backdrop']??null,'plot_fa'=>$u['overview_fa']??null,'plot'=>$o['Plot']??$u['overview']??null,'genre'=>$o['Genre']??$u['genre']??null,'rating'=>$o['imdbRating']??$u['rate']??null,'runtime'=>$o['Runtime']??$u['runtime']??null,'rated'=>$o['Rated']??$u['age']??null,'omdb'=>$o,'parent_id'=>$row['parent_id']?(int)$row['parent_id']:null,'updated_at'=>$row['updated_at']];
         return array_replace($out,$p['overrides']??[]);
     }
     public function edit(int $id,array $input): int {
@@ -153,6 +147,9 @@ final class Catalog {
         },array_values(array_filter($media,fn($m)=>$admin||!in_array($m['source_id'],$denied,true)))));
         $children=$this->db->run('SELECT * FROM titles WHERE parent_id=?'.($admin?'':' AND published=1').' ORDER BY season_no,episode_no',[$id])->fetchAll();
         $out['episodes']=array_map(fn($r)=>$this->present($r),$children);
+        if($row['parent_id']){ $out['parent']=$this->present($this->getRow((int)$row['parent_id'])); }
+        $out['availability']=(new Browse($this))->summaries([$id],$admin)[$id]??['dubbed'=>false,'subtitled'=>false,'free'=>false,'paid'=>false,'versions'=>0];
+        if(!$admin&&$row['kind']!=='episode')$out['similar']=$this->list($row['kind'],'',1,false,['genre'=>trim(explode(',',(string)$out['genre'])[0]),'exclude'=>$id,'limit'=>8])['items'];
         if ($admin) { $out['sources']=array_map(function($s){$s['payload']=decode($s['payload']);return $s;},$sources);$out['raw']=decode($row['payload']); }
         return $out;
     }
