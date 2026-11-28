@@ -23,6 +23,8 @@ jobs:
         run: php tests/run.php
       - name: Test web/admin HTTP integration
         run: python3 tests/http_integration.py
+      - name: Verify one-time cPanel installer
+        run: python3 tests/install_integration.py
       - name: Check frontend JavaScript
         run: |
           node --check public/assets/app.js

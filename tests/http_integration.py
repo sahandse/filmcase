@@ -45,13 +45,23 @@ $c=new Filmcase\\Catalog($db);$c->upsert(['id'=>'http-unit-only','name'=>'HTTP u
             except urllib.error.URLError: time.sleep(.05)
         else: raise RuntimeError('PHP did not start')
         assert status == 200 and not session['admin']
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/') as page:
+            index=page.read().decode()
+            assert page.headers.get('Cache-Control') == 'no-store'
+            import re
+            versions=re.findall(r'assets/(?:app\.js|app\.css)\?v=([a-f0-9]{16})',index)
+            assert len(versions)==2 and versions[0]==versions[1], 'entry assets share content-derived cache version'
+
         assert call('admin/status')[0] == 401
         assert call('admin/preview&id=1')[0] == 401
+        assert call('admin/health')[0] == 401
         assert call('admin/publish', {'id': 1, 'published': False})[0] == 403
         assert call('login', {'email': 'admin@example.test', 'password': 'wrong'}, session['csrf'])[0] == 401
         status, auth = call('login', {'email': 'admin@example.test', 'password': password}, session['csrf'])
         assert status == 200 and auth['admin'] and auth['csrf'] != session['csrf']
         csrf = auth['csrf']
+        assert call('admin/health')[0] == 200
+        assert 'checks' in call('admin/health')[1]
         assert call('admin/update-title', {'id': 1, 'title_fa': 'عنوان وب و پنل', 'plot_fa': 'خلاصه مشترک'}, csrf)[0] == 200
         assert call('title&id=1')[1]['title_fa'] == 'عنوان وب و پنل'
         assert call('admin/title&id=1')[1]['plot_fa'] == call('title&id=1')[1]['plot_fa']

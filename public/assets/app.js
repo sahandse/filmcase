@@ -1,4 +1,4 @@
-import {
+const {
   esc,
   safeUrl,
   fa,
@@ -12,7 +12,7 @@ import {
   empty,
   metadata,
   mediaGroups,
-} from "./ui.js";
+} = await import(`./ui.js${new URL(import.meta.url).search}`);
 const root = document.querySelector("#app");
 const url = (value) => esc(safeUrl(value));
 let session = { csrf: "", admin: false },
@@ -410,7 +410,7 @@ function adminShell(path) {
   const item = (to, name, label) =>
     `<a href="#${to}" class="${path === to || (to === "add" && path.startsWith("add/")) ? "active" : ""}">${icon(name)}<span>${label}</span></a>`;
   document.querySelector("#admin-chrome").innerHTML =
-    `<aside class="admin-sidebar" id="admin-sidebar" aria-label="منوی مدیریت"><a class="brand" href="#admin"><span class="brand-icon">F<span>c</span></span><strong>فیلم کیس<small>CONTENT STUDIO</small></strong></a><div class="sidebar-caption">فضای مدیریت</div><nav>${item("admin", "dashboard", "نمای کلی")}${item("admin/content", "film", "فیلم‌ها و سریال‌ها")}${item("add", "plus", "افزودن با IMDb")}${item("admin/import", "cloud", "همگام‌سازی Upera")}${item("admin/logs", "clock", "گزارش‌ها")}${item("admin/settings", "settings", "تنظیمات سرویس‌ها")}</nav><div class="sidebar-bottom"><a class="quiet" href="#home">${icon("eye")}نمایش وب‌سایت</a><button id="logout" class="sidebar-logout">${icon("logout")}خروج از حساب</button><small>طراحی و توسعه</small><strong dir="ltr">Sahand Rezvan</strong></div></aside><button id="sidebar-backdrop" class="sidebar-backdrop" aria-label="بستن منو" hidden></button><header class="admin-topbar"><div><button class="icon-button admin-menu" id="admin-menu" aria-controls="admin-sidebar" aria-expanded="false" aria-label="باز کردن منو">${icon("menu")}</button><span class="studio-title">فیلم کیس <span>/</span> مدیریت محتوا</span></div><div class="header-tools"><button class="icon-button" data-theme aria-label="تغییر تم">${icon("sun")}</button><span class="admin-avatar">SR</span></div></header>`;
+    `<aside class="admin-sidebar" id="admin-sidebar" aria-label="منوی مدیریت"><a class="brand" href="#admin"><span class="brand-icon">F<span>c</span></span><strong>فیلم کیس<small>CONTENT STUDIO</small></strong></a><div class="sidebar-caption">فضای مدیریت</div><nav>${item("admin", "dashboard", "نمای کلی")}${item("admin/content", "film", "فیلم‌ها و سریال‌ها")}${item("add", "plus", "افزودن با IMDb")}${item("admin/import", "cloud", "همگام‌سازی Upera")}${item("admin/logs", "clock", "گزارش‌ها")}${item("admin/health", "shield", "سلامت هاست")}${item("admin/settings", "settings", "تنظیمات سرویس‌ها")}</nav><div class="sidebar-bottom"><a class="quiet" href="#home">${icon("eye")}نمایش وب‌سایت</a><button id="logout" class="sidebar-logout">${icon("logout")}خروج از حساب</button><small>طراحی و توسعه</small><strong dir="ltr">Sahand Rezvan</strong></div></aside><button id="sidebar-backdrop" class="sidebar-backdrop" aria-label="بستن منو" hidden></button><header class="admin-topbar"><div><button class="icon-button admin-menu" id="admin-menu" aria-controls="admin-sidebar" aria-expanded="false" aria-label="باز کردن منو">${icon("menu")}</button><span class="studio-title">فیلم کیس <span>/</span> مدیریت محتوا</span></div><div class="header-tools"><button class="icon-button" data-theme aria-label="تغییر تم">${icon("sun")}</button><span class="admin-avatar">SR</span></div></header>`;
   const menu = document.querySelector("#admin-menu"),
     side = document.querySelector("#admin-sidebar"),
     back = document.querySelector("#sidebar-backdrop");
@@ -763,6 +763,11 @@ async function logsPage(gen) {
       "نتیجه دریافت داده‌ها و لینک‌ها؛ هر گزارش را برای دیدن جزئیات باز کن.",
     ) +
     `<div class="tabs log-tabs"><a href="#admin/logs" class="${!filter ? "active" : ""}">همه</a><a href="#admin/logs?status=success" class="${filter === "success" ? "active" : ""}">موفق</a><a href="#admin/logs?status=error" class="${filter === "error" ? "active" : ""}">ناموفق</a><a href="#admin/logs?status=running" class="${filter === "running" ? "active" : ""}">در حال اجرا</a></div><section class="panel">${logList(data.items)}${pagination(data, "admin/logs", query)}</section>`;
+}
+async function healthPage(gen) {
+  const report=await api('admin/health');if(gen!==generation)return;
+  root.innerHTML=pageHeading('سلامت هاست','وضعیت محیط نصب و اتصال‌های فیلم کیس.')+`<div class="settings-grid"><section class="panel"><div class="section-head"><h2>آمادگی محیط</h2>${badge(report.ok?'آماده':'نیازمند بررسی',report.ok?'success':'warning')}</div><div class="health-checks">${report.checks.map(c=>`<div class="health-row"><span class="health-state ${c.ok?'success':'warning'}">${icon(c.ok?'check':'alert')}</span><div><strong>${esc(c.label)}</strong>${c.help?`<small>${esc(c.help)}</small>`:''}</div>${badge(c.ok?'برقرار':'بررسی شود',c.ok?'success':'warning')}</div>`).join('')}</div><p class="help">آخرین بررسی: ${esc(new Date(report.checked_at).toLocaleString('fa-IR'))}</p><button id="recheck-health" class="quiet">${icon('refresh')}بررسی دوباره</button></section><section class="panel"><h2>اتصال سرویس‌های محتوا</h2>${report.services.map(s=>`<div class="service-row"><strong>${esc(s.label)}</strong>${badge(s.configured?'تنظیم شده':'نیاز به تنظیم',s.configured?'success':'warning')}</div>`).join('')}<p class="help">وضعیت تنظیم‌شده یعنی مقدار اتصال ذخیره شده است. صحت دریافت داده در فرم افزودن با IMDb بررسی می‌شود.</p><a href="#admin/settings" class="primary">تنظیم سرویس‌ها</a></section></div>`;
+  document.querySelector('#recheck-health').onclick=render;
 }
 function editorPreview(t) {
   return `<div class="live-preview-card"><div class="poster">${poster(t, true)}</div><div><span class="eyebrow">پیش‌نمایش کارت فیلم</span><h3>${esc(titleName(t))}</h3><p dir="auto">${esc(t.title)}</p><div class="meta"><span>${esc(t.year)}</span>${t.rating ? `<span>${icon("star")}${esc(t.rating)}</span>` : ""}</div></div></div><div class="live-page-preview">${safeUrl(t.backdrop) ? `<img src="${url(t.backdrop)}" alt="">` : ""}<div><span>پیش‌نمایش صفحه</span><h3>${esc(titleName(t))}</h3><p>${esc(t.plot_fa || t.plot || "")}</p></div></div>`;
@@ -1252,6 +1257,7 @@ async function render() {
     else if (path === "admin/settings") await settings(gen);
     else if (path === "admin/import") await syncPage(gen);
     else if (path === "admin/logs") await logsPage(gen);
+    else if (path === "admin/health") await healthPage(gen);
     else if (path === "saved") await savedView(gen);
     else if (["movies", "series", "search"].includes(path))
       await catalog(path, gen);

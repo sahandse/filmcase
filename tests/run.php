@@ -119,4 +119,11 @@ $facets=(new Filmcase\Browse($browseCatalog))->facets();check(in_array('Drama',$
 $series2=$browseCatalog->upsert(['id'=>'browse-series','type'=>'series','name'=>'Series','year'=>2024]);$episode2=$browseCatalog->upsert(['id'=>'browse-episode','type'=>'episode','name'=>'Pilot','season_number'=>1,'episode_number'=>1],[],$series2);
 $browseCatalog->media($episode2,['code'=>'14-11-720','stream_url'=>'https://example.test/pilot.mp4']);check($browseCatalog->list('series','',1,false,['language'=>'subtitled'])['total']===1,'series language availability aggregates published episode links');
 $browseDb->run('UPDATE titles SET published=0 WHERE id=?',[$series2]);check($browseCatalog->list('episode')['total']===0,'direct episode listing respects hidden parent publication');
+$browseCatalog->edit($drama,['title_fa'=>'اصلاح موقت','year'=>'2030']);
+$browseCatalog->edit($drama,['title_fa'=>'','year'=>'']);
+$restored=$browseCatalog->getRow($drama);
+check($restored['title_fa']===''&&$restored['year']==='2024','clearing manual overrides restores provider values rather than stale edited columns');
+$health=Filmcase\Health::inspect($browseDb,['omdb_key'=>'never-return-this-secret','upera_ref'=>'private-ref','upera_token'=>'private-token']);
+check(!str_contains(Filmcase\json($health),'never-return-this-secret')&&!str_contains(Filmcase\json($health),'private-token'),'health report never exposes configured secret values');
+check(in_array('schema',array_column($health['checks'],'key'),true),'health report checks installed schema');
 echo "\n$checks checks passed.\n";

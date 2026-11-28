@@ -3611,3 +3611,5 @@ footer a:not(.brand) {
     margin-inline-start: 0;
   }
 }
+
+.health-checks{display:grid;margin-bottom:20px}.health-row{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--border)}.health-row>div{flex:1;min-width:0}.health-row strong{display:block;font-size:.875rem;font-weight:550}.health-row small{display:block;font-size:.8rem;color:var(--muted);margin-top:5px;line-height:1.9}.health-state{display:grid;place-items:center;width:31px;height:31px;border-radius:50%;background:var(--surface-alt);flex-shrink:0}.health-state.success{color:var(--success)}.health-state.warning{color:var(--warning)}.health-state .icon{width:17px;height:17px}

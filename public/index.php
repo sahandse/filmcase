@@ -1,3 +1,8 @@
+<?php
+require_once __DIR__.'/_assets.php';
+$assetVersion=filmcase_asset_version();
+header('Cache-Control: no-store');
+?>
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -9,8 +14,8 @@
   <meta name="author" content="Sahand Rezvan">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/Vazirmatn.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/app.css">
-  <script type="module" src="assets/app.js"></script>
+  <link rel="stylesheet" href="assets/app.css?v=<?= $assetVersion ?>">
+  <script type="module" src="assets/app.js?v=<?= $assetVersion ?>"></script>
 </head>
 <body>
   <a class="skip-link" href="#app">رفتن به محتوای اصلی</a>

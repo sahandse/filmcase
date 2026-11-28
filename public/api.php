@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use Filmcase\{Database,Http,Catalog,Upera,Omdb,Importer,Browse};
+use Filmcase\{Database,Http,Catalog,Upera,Omdb,Importer,Browse,Health};
 use function Filmcase\{config,json,decode};
 require __DIR__.'/_bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -46,6 +46,7 @@ try {
             $total=(int)$db->run('SELECT COUNT(*) FROM sync_runs'.$where,$params)->fetchColumn();
             reply(['items'=>$db->run('SELECT * FROM sync_runs'.$where.' ORDER BY id DESC LIMIT 20 OFFSET '.(($page-1)*20),$params)->fetchAll(),'total'=>$total,'page'=>$page,'last_page'=>max(1,(int)ceil($total/20))]);
         }
+        if($route==='admin/health'&&$method==='GET')reply(Health::inspect($db));
         if($route==='admin/status'&&$method==='GET')reply(['titles'=>(int)$db->run('SELECT COUNT(*) FROM titles')->fetchColumn(),'media'=>(int)$db->run('SELECT COUNT(*) FROM media')->fetchColumn(),'metrics'=>(new Browse($catalog))->dashboard(),'runs'=>$db->run('SELECT * FROM sync_runs ORDER BY id DESC LIMIT 20')->fetchAll(),'configured'=>['omdb'=>!!$db->setting('omdb_key',config()['omdb_key']),'upera_ref'=>!!$db->setting('upera_ref',config()['upera_ref']),'upera_token'=>!!$db->setting('upera_token',config()['upera_token'])],'blocked_owners'=>$db->setting('blocked_owners',config()['blocked_owners'])]);
         if($method!=='POST')reply(['error'=>'مسیر پیدا نشد.'],404);
         switch($route){

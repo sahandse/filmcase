@@ -130,7 +130,7 @@ final class Catalog {
             if($value==='')unset($overrides[$key]);else $overrides[$key]=$value;
         }
         $p['overrides']=$overrides;
-        $this->db->run('UPDATE titles SET title=?,title_fa=?,year=?,payload=?,updated_at=? WHERE id=?',[$overrides['title']??$row['title'],$overrides['title_fa']??$row['title_fa'],$overrides['year']??$row['year'],json($p),gmdate(DATE_ATOM),$id]);
+        $this->db->run('UPDATE titles SET title=?,title_fa=?,year=?,payload=?,updated_at=? WHERE id=?',[$overrides['title']??$p['upera']['name']??$p['omdb']['fields']['Title']??$row['title'],$overrides['title_fa']??$p['upera']['name_fa']??'',$overrides['year']??$p['upera']['year']??$p['omdb']['fields']['Year']??$row['year'],json($p),gmdate(DATE_ATOM),$id]);
         return $id;
     }
     public function detail(int $id,bool $admin=false): array {

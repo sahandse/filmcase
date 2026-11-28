@@ -139,6 +139,7 @@ w.fetch = async (target, options = {}) => {
       configured: { omdb: true, upera_ref: true, upera_token: false },
       blocked_owners: [],
     };
+  else if (route === "admin/health") payload={ok:true,checks:[{key:'database',label:'اتصال دیتابیس',ok:true,help:''}],services:[],checked_at:'2026-11-28T05:00:00Z'};
   else if (route === "admin/logs")
     payload = { items: [], total: 0, page: 1, last_page: 1 };
   else if (route === "admin/update-title") {
@@ -185,9 +186,10 @@ const ui = new vm.SourceTextModule(
 );
 const app = new vm.SourceTextModule(
   await readFile(new URL("assets/app.js", site), "utf8"),
-  { context },
+  { context,initializeImportMeta(meta){meta.url='https://filmcase.example.test/assets/app.js?v=unit-test';},importModuleDynamically:async()=>ui },
 );
 await ui.link(() => {});
+await ui.evaluate();
 await app.link(() => ui);
 await app.evaluate();
 const $ = (selector) => w.document.querySelector(selector);
@@ -296,6 +298,8 @@ await waitFor(
 );
 assert.equal(w.document.querySelectorAll(".import-stepper .done").length, 4);
 assert.ok($("#import-preview").textContent.includes("اصلاح زنده عنوان"));
+await visit("admin/health", ".health-checks");
+assert.ok($(".health-checks").textContent.includes("اتصال دیتابیس"));
 await visit("admin/logs", ".log-tabs");
 assert.equal(errors.length, 0, String(errors));
 assert.ok(calls.some((x) => x.route === "admin/links"));

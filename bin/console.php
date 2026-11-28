@@ -6,6 +6,8 @@ use function Filmcase\json;
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 $db=new Database();$command=$argv[1]??'help';
 try{
+ if($command==='migrate'){$db->migrate();echo "Database structure upgraded without deleting content.\n";exit;}
+ if($command==='health'){echo json(Filmcase\Health::inspect($db))."\n";exit;}
  if($command==='install'){
   $db->migrate();$email=strtolower(trim($argv[2]??''));
   if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new RuntimeException('Usage: php bin/console.php install admin@example.com (password from stdin)');
@@ -24,6 +26,6 @@ try{
   'enrich'=>$importer->enrich((int)($argv[2]??0)),
   'changes'=>$importer->changes((int)($argv[2]??24),(int)($argv[3]??1)),
   'links'=>$importer->links($argv[2]??'movie',$argv[3]??''),
-  default=>['commands'=>['work LIMIT','install EMAIL (password on stdin)','import movie|series PAGE TRAFFIC','detail movie|series PROVIDER_ID','enrich TITLE_ID','changes HOURS TRAFFIC','links movie|episode PROVIDER_ID']],
+  default=>['commands'=>['migrate','health','work LIMIT','install EMAIL (password on stdin)','import movie|series PAGE TRAFFIC','detail movie|series PROVIDER_ID','enrich TITLE_ID','changes HOURS TRAFFIC','links movie|episode PROVIDER_ID']],
  };echo json($out)."\n";
 }catch(Throwable $e){fwrite(STDERR,$e->getMessage()."\n");exit(1);}
